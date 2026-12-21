@@ -187,7 +187,7 @@ menu{display:flex;justify-content:flex-end;gap:8px;padding:0;margin:16px 0 0}
         <button type="button" data-t="income">Revenu</button>
         <button type="button" data-t="saving">Épargne</button>
       </div>
-      <input id="qAmount" inputmode="decimal" placeholder="Montant (ex. 12,50 ou 8+4,2)" aria-label="Montant" required>
+      <input id="qAmount" inputmode="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Montant (ex. 12,50 ou 8+4,2)" aria-label="Montant" required>
       <select id="qLine" aria-label="Ligne budgétaire"></select>
       <input id="qLabel" list="labels" placeholder="Libellé (facultatif)" aria-label="Libellé">
       <input id="qDate" type="date" aria-label="Date" required>
@@ -233,7 +233,7 @@ menu{display:flex;justify-content:flex-end;gap:8px;padding:0;margin:16px 0 0}
   <div class="grid2">
     <label>Type<select id="txType"><option value="expense">Dépense</option><option value="income">Revenu</option><option value="saving">Épargne</option></select></label>
     <label>Date<input type="date" id="txDate" required></label>
-    <label>Montant<input id="txAmount" inputmode="decimal" required></label>
+    <label>Montant<input id="txAmount" inputmode="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" required></label>
     <label>Ligne (choisir ou saisir un texte libre)<input id="txLine" list="txLineList" autocomplete="off" placeholder="Autres dépenses (libre)"></label>
     <datalist id="txLineList"></datalist>
     <label>Compte concerné<select id="txAcc"></select></label>
@@ -298,7 +298,7 @@ const KIND={income:'Revenu',saving:'Épargne',expense:'Dépense'};
 const KIND_PL={income:'Revenus',saving:'Épargne',expense:'Dépenses'};
 const SK={income:'inc',saving:'sav',expense:'exp'};
 function parseAmount(str){
-  let s=String(str??'').trim().replace(/\s/g,'').replace(/€/g,'').replace(/,/g,'.');
+  let s=String(str??'').trim().replace(/\s/g,'').replace(/€/g,'').replace(/,/g,'.').replace(/[\u2212\u2013\u2014]/g,'-');
   if(!s||!/^[0-9+\-*/().]+$/.test(s))return NaN;
   try{const v=Function('"use strict";return ('+s+')')();return Number.isFinite(v)?r2(v):NaN}catch(e){return NaN}
 }
@@ -660,7 +660,7 @@ function rowsFor(d,kind){
       const per=(it.from||it.to)?` <span class="chip">${it.from?'dès '+it.from:''}${it.from&&it.to?' · ':''}${it.to?'jusqu’à '+it.to:''}</span>`:'';
       h+=`<tr class="ln k-${kind} ${accCls(it)}${z}${ok?' pointed':''}"><td>${ok?'<span class="okmark" title="Pointé">✓</span>':''}${esc(it.name)}${it.envelope?' <span class="chip env">enveloppe</span>':''}${per}${note?` <small class="muted">— ${esc(note)}</small>`:''}</td>
         <td class="hide-m acc"><span class="dot"></span>${esc(it.account||mainAcc())}</td>
-        <td class="num val"><input type="text" class="amt-in" data-id="${it.id}" data-m="${d.m}" value="${inputVal(l.planned)}" placeholder="–" inputmode="decimal" title="Modifier le montant (formules acceptées, ex. 3000+378). Vider la case annule l’exception du mois." aria-label="Montant ${esc(it.name)}">${hint}</td><td style="text-align:center">${pc}</td>
+        <td class="num val"><input type="text" class="amt-in" data-id="${it.id}" data-m="${d.m}" value="${inputVal(l.planned)}" placeholder="–" inputmode="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" title="Modifier le montant (formules acceptées, ex. 3000+378). Vider la case annule l’exception du mois." aria-label="Montant ${esc(it.name)}">${hint}</td><td style="text-align:center">${pc}</td>
         <td class="row-actions"><button class="btn sm" data-act="up" data-id="${it.id}" title="Monter">▲</button> <button class="btn sm" data-act="down" data-id="${it.id}" title="Descendre">▼</button> <button class="btn sm" data-act="edit-item" data-id="${it.id}" title="Modifier la ligne (montant, période, compte…)">✎</button> <button class="btn sm danger" data-act="del-item" data-id="${it.id}" title="Supprimer">🗑</button></td></tr>`;
     }
   }
@@ -1211,7 +1211,7 @@ $('#fTrame').addEventListener('submit',e=>{
 const dlgItem=$('#dlgItem'),dlgTx=$('#dlgTx');
 let editItem=null;
 function schedRow(s){
-  return `<div class="srow"><input type="month" class="sFrom" value="${esc(s.from||'')}" title="À partir de (vide = depuis toujours)"><input class="sAmt" inputmode="decimal" value="${s.amount?inputVal(s.amount):'0'}" placeholder="Montant"><button type="button" class="btn sm danger sDel">✕</button></div>`;
+  return `<div class="srow"><input type="month" class="sFrom" value="${esc(s.from||'')}" title="À partir de (vide = depuis toujours)"><input class="sAmt" inputmode="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" value="${s.amount?inputVal(s.amount):'0'}" placeholder="Montant"><button type="button" class="btn sm danger sDel">✕</button></div>`;
 }
 function openItem(id,kind){
   const it=id?byId(id):null;
