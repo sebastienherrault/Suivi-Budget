@@ -185,6 +185,7 @@ menu{display:flex;justify-content:flex-end;gap:8px;padding:0;margin:16px 0 0}
     <form id="quick" autocomplete="off">
       <div class="seg" id="qType">
         <button type="button" data-t="expense" class="on">Dépense</button>
+        <button type="button" data-t="income">Revenu</button>
         <button type="button" id="qTransfer" title="Retirer un montant du Livret A et l’ajouter aux revenus du mois">Virement depuis Livret A</button>
       </div>
       <input id="qAmount" inputmode="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Montant (ex. 12,50 ou 8+4,2)" aria-label="Montant" required>
@@ -711,7 +712,13 @@ function rowsFor(d,kind){
     }
   }
   // Lignes de virement depuis le Livret A (Retrait = épargne négative ; Transfert = revenu)
-  S.tx.filter(t=>t.transfer&&t.type===kind&&t.date.slice(0,7)===d.m).sort((a,b)=>a.date.localeCompare(b.date)).forEach(t=>{
+  // Revenus saisis via le bouton « Revenu » : une ligne par opération, nommée d'après le libellé
+  const ownRow=t=>{
+    if(t.transfer)return t.type===kind;
+    if(kind!=='income'||t.type!=='income'||!(t.label||'').trim())return false;
+    const it=byId(t.item);return !(it&&it.kind===t.type);
+  };
+  S.tx.filter(t=>ownRow(t)&&t.date.slice(0,7)===d.m).sort((a,b)=>a.date.localeCompare(b.date)).forEach(t=>{
     const nm=txAccount(t),cls=bankCls(nm);
     h+=`<tr class="ln k-${kind}${cls?' '+cls:''}"><td>${esc(t.label||(kind==='saving'?'Retrait Livret A':'Transfert depuis Livret A'))} <small class="muted">— ${t.date.slice(8)}/${t.date.slice(5,7)}</small></td>
       <td class="hide-m acc"><span class="dot"></span>${esc(nm)}</td>
@@ -720,7 +727,7 @@ function rowsFor(d,kind){
   });
   const og={};
   S.tx.forEach(t=>{
-    if(t.transfer)return;
+    if(t.transfer||ownRow(t))return;
     if(t.type!==kind||t.date.slice(0,7)!==d.m)return;
     const it=byId(t.item);if(it&&it.kind===t.type)return;
     const nm=t.account||(kind==='expense'?spendAcc():'');
@@ -1190,10 +1197,10 @@ function fillLines(){
   if(k==='expense'){
     const envs=S.items.filter(i=>i.kind==='expense'&&i.envelope);
     h+=`<optgroup label="Enveloppes">${envs.map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('')}<option value="">Autres dépenses (libre)</option></optgroup>`;
-    for(const g of groupsOf('expense')){const o=g.items.filter(i=>!i.envelope);if(o.length)h+=`<optgroup label="${esc(g.name)}">${o.map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('')}</optgroup>`}
-  }else{
+    // Saisie rapide : uniquement les enveloppes (Carburant, Course alimentaire…) et « Autres dépenses (libre) »
+  }else if(k==='saving'){
     h+=`<option value="">Autres</option>`+S.items.filter(i=>i.kind===k).map(i=>`<option value="${i.id}">${esc(i.name)}</option>`).join('');
-  }
+  }   // revenu : pas de liste, le libellé nomme la ligne
   qLine.innerHTML=h;
   const want=ui.qLine[k];
   if(want!==undefined&&[...qLine.options].some(o=>o.value===want))qLine.value=want;
@@ -1215,7 +1222,12 @@ function qHintUpdate(){
 }
 function setType(t){
   ui.qType=t;$$('#qType button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
-  ui.lineTouched=false;fillLines();qHintUpdate();
+  ui.lineTouched=false;fillLines();
+  const inc=t==='income';
+  qLine.style.display=inc?'none':'';
+  qLabel.required=inc;
+  qLabel.placeholder=inc?'Libellé du revenu (nom de la ligne)':'Libellé (facultatif)';
+  qHintUpdate();
 }
 $('#qType').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='qTransfer'){openTransfer();return}setType(b.dataset.t)});
 /* ============ Virement depuis le Livret A ============ */
@@ -1247,7 +1259,7 @@ $('#fTransfer').addEventListener('submit',e=>{
 });
 qLine.addEventListener('change',()=>{ui.qLine[ui.qType]=qLine.value;ui.lineTouched=true;qHintUpdate()});
 qLabel.addEventListener('change',()=>{
-  if(ui.lineTouched||!qLabel.value.trim())return;
+  if(ui.qType==='income'||ui.lineTouched||!qLabel.value.trim())return;
   const l=qLabel.value.trim().toLowerCase();
   const last=[...S.tx].reverse().find(t=>t.type===ui.qType&&(t.label||'').toLowerCase()===l);
   if(last&&[...qLine.options].some(o=>o.value===(last.item||''))){qLine.value=last.item||'';ui.qLine[ui.qType]=qLine.value;qHintUpdate()}
@@ -1259,11 +1271,14 @@ $('#quick').addEventListener('submit',e=>{
   const a=parseAmount(qAmount.value);
   if(Number.isNaN(a)||a===0){toast('Montant invalide');qAmount.focus();return}
   if(!qDate.value){qDate.focus();return}
-  const t={id:uid(),type:ui.qType,date:qDate.value,amount:a,item:qLine.value||null,label:qLabel.value.trim(),p:false};
+  const inc=ui.qType==='income',lbl=qLabel.value.trim();
+    if(inc&&!lbl){toast('Saisissez un libellé : il nomme la ligne du revenu');qLabel.focus();return}
+    const t={id:uid(),type:ui.qType,date:qDate.value,amount:a,item:inc?null:(qLine.value||null),label:lbl,p:false};
+    if(inc)t.lineText=lbl;
   S.tx.push(t);save();
   qAmount.value='';qLabel.value='';ui.lineTouched=false;
   const m=t.date.slice(0,7);
-  toast(`Ajouté : ${money(a)} · ${lineLabel(t)}${m!==ui.month?' ('+monthLabel(m)+')':''}`,()=>{S.tx=S.tx.filter(x=>x.id!==t.id);save();refreshAll()});
+  toast(`Ajouté : ${money(a)} · ${inc?lbl:lineLabel(t)}${m!==ui.month?' ('+monthLabel(m)+')':''}`,()=>{S.tx=S.tx.filter(x=>x.id!==t.id);save();refreshAll()});
   refreshAll();qAmount.focus();
 });
 
